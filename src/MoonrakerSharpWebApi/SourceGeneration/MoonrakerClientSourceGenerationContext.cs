@@ -116,6 +116,7 @@ namespace AndreasReitberger.API.Moonraker.SourceGeneration
     [JsonSerializable(typeof(KlipperHistorySingleJobRespone))]
     [JsonSerializable(typeof(KlipperHistorySingleJobResult))]
     [JsonSerializable(typeof(KlipperHistoryTotalRespone))]
+    [JsonSerializable(typeof(KlipperHistoryTotalResult))]
     [JsonSerializable(typeof(KlipperJobItem))]
     [JsonSerializable(typeof(KlipperJobQueueItem))]
     [JsonSerializable(typeof(KlipperJobQueueRespone))]

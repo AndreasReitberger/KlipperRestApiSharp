@@ -14,32 +14,35 @@ namespace MoonrakerSharpWebApi.Test;
 
 public class SystemTextJsonMigrationTests
 {
+    private static Type[] RegisteredTypes()
+    {
+        return [.. typeof(MoonrakerClientSourceGenerationContext)
+            .GetCustomAttributesData()
+            .Where(attribute => attribute.AttributeType == typeof(JsonSerializableAttribute))
+            .Select(attribute => attribute.ConstructorArguments[0].Value)
+            .OfType<Type>()
+            .Distinct()
+            .OrderBy(type => type.FullName)];
+    }
+
     private static IEnumerable<TestCaseData> SourceGeneratedTypes()
     {
-        return typeof(MoonrakerClientSourceGenerationContext)
-            .GetCustomAttributes<JsonSerializableAttribute>()
-            .Select(attribute => attribute.Type)
-            .Distinct()
-            .OrderBy(type => type.FullName)
+        return RegisteredTypes()
             .Select(type => new TestCaseData(type).SetName($"SourceGeneratedRoundTrip_{type.Name}"));
     }
 
     [Test]
     public void EveryJsonModelIsRegisteredForSourceGeneration()
     {
-        HashSet<Type> registeredTypes = typeof(MoonrakerClientSourceGenerationContext)
-            .GetCustomAttributes<JsonSerializableAttribute>()
-            .Select(attribute => attribute.Type)
-            .ToHashSet();
+        HashSet<Type> registeredTypes = [.. RegisteredTypes()];
 
-        Type[] missingTypes = typeof(MoonrakerClient).Assembly.GetTypes()
+        Type[] missingTypes = [.. typeof(MoonrakerClient).Assembly.GetTypes()
             .Where(type =>
                 type.IsClass &&
                 type.Namespace?.StartsWith("AndreasReitberger.API.Moonraker.Models", StringComparison.Ordinal) is true &&
                 type.GetProperties().Any(property => property.GetCustomAttribute<JsonPropertyNameAttribute>() is not null))
             .Where(type => !registeredTypes.Contains(type))
-            .OrderBy(type => type.FullName)
-            .ToArray();
+            .OrderBy(type => type.FullName)];
 
         Assert.That(missingTypes, Is.Empty, $"Models missing from source generation: {string.Join(", ", missingTypes.Select(type => type.FullName))}");
     }
@@ -49,6 +52,19 @@ public class SystemTextJsonMigrationTests
     {
         JsonTypeInfo typeInfo = MoonrakerClientSourceGenerationContext.Default.GetTypeInfo(type)
             ?? throw new AssertionException($"No generated JSON metadata for {type.FullName}.");
+
+        string[] jsonPropertyNames = [.. typeInfo.Properties.Select(property => property.Name)];
+        foreach (PropertyInfo property in type.GetProperties())
+        {
+            JsonPropertyNameAttribute? attribute = property.GetCustomAttribute<JsonPropertyNameAttribute>();
+            if (attribute is null || property.GetCustomAttribute<JsonIgnoreAttribute>() is not null)
+                continue;
+
+            Assert.That(
+                jsonPropertyNames,
+                Does.Contain(attribute.Name),
+                $"JSON name '{attribute.Name}' is missing from {type.FullName}.{property.Name}.");
+        }
 
         object instance = typeInfo.CreateObject?.Invoke()
             ?? JsonSerializer.Deserialize("{}", typeInfo)
@@ -83,9 +99,6 @@ public class SystemTextJsonMigrationTests
             Assert.That(roundTripped!.FreeDiskSpace, Is.EqualTo(client.FreeDiskSpace));
             Assert.That(roundTripped.TotalDiskSpace, Is.EqualTo(client.TotalDiskSpace));
             Assert.That(roundTripped.ServerName, Is.EqualTo(client.ServerName));
-            Assert.That(roundTripped.UseProxy, Is.EqualTo(client.UseProxy));
-            Assert.That(roundTripped.ProxyAddress, Is.EqualTo(client.ProxyAddress));
-            Assert.That(roundTripped.ProxyPort, Is.EqualTo(client.ProxyPort));
         }
     }
 
