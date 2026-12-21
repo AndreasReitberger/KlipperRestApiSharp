@@ -1,6 +1,7 @@
 ﻿using AndreasReitberger.API.Moonraker.Models;
 using AndreasReitberger.API.Print3dServer.Core.Interfaces;
 using AndreasReitberger.API.Print3dServer.Core.JSON.System;
+using AndreasReitberger.API.Print3dServer.Core.TypeConverters;
 using AndreasReitberger.API.REST;
 using AndreasReitberger.API.REST.Interfaces;
 using System.Text.Json;
@@ -15,7 +16,7 @@ namespace AndreasReitberger.API.Moonraker
         #region Debug
 
         [ObservableProperty]
-        [Newtonsoft.Json.JsonIgnore, JsonIgnore, XmlIgnore]
+        [JsonIgnore, XmlIgnore]
         public new partial JsonSerializerOptions JsonSerializerSettings { get; set; } = DefaultJsonSerializerSettings;
 
         public new static JsonSerializerOptions DefaultJsonSerializerSettings = new()
@@ -27,6 +28,7 @@ namespace AndreasReitberger.API.Moonraker
             Converters =
             {                     
                 // Map the converters
+                new RegexConverter(),
                 new TypeMappingConverter<IAuthenticationHeader, AuthenticationHeader>(),
                 new TypeMappingConverter<IGcodeMeta, KlipperGcodeMetaResult>(),
                 new TypeMappingConverter<IGcodeImage, KlipperGcodeThumbnail>(),
@@ -48,6 +50,7 @@ namespace AndreasReitberger.API.Moonraker
             Converters =
             {                     
                 // Map the converters
+                new RegexConverter(),
                 new TypeMappingConverter<IAuthenticationHeader, AuthenticationHeader>(),
                 new TypeMappingConverter<IGcodeMeta, KlipperGcodeMetaResult>(),
                 new TypeMappingConverter<IGcodeImage, KlipperGcodeThumbnail>(),

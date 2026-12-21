@@ -3,12 +3,13 @@ using AndreasReitberger.API.Moonraker.Structs;
 using AndreasReitberger.API.Print3dServer.Core.Interfaces;
 using AndreasReitberger.API.REST.Events;
 using AndreasReitberger.API.REST.Interfaces;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using AndreasReitberger.Shared.Core.Utilities;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 namespace AndreasReitberger.API.Moonraker
@@ -18,15 +19,15 @@ namespace AndreasReitberger.API.Moonraker
         #region Properties
 
         [ObservableProperty]
-        [JsonIgnore, System.Text.Json.Serialization.JsonIgnore, XmlIgnore]
+        [JsonIgnore, XmlIgnore]
         public partial double LiveVelocity { get; set; } = 0;
 
         [ObservableProperty]
-        [JsonIgnore, System.Text.Json.Serialization.JsonIgnore, XmlIgnore]
+        [JsonIgnore, XmlIgnore]
         public partial double LiveExtruderVelocity { get; set; } = 0;
 
         [ObservableProperty]
-        [JsonIgnore, System.Text.Json.Serialization.JsonIgnore, XmlIgnore]
+        [JsonIgnore, XmlIgnore]
         public partial KlipperPrinterStateMessageResult? PrinterInfo { get; set; }
         partial void OnPrinterInfoChanged(KlipperPrinterStateMessageResult? value)
         {
@@ -75,7 +76,7 @@ namespace AndreasReitberger.API.Moonraker
                        requestTargetUri: targetUri,
                        method: Method.Get,
                        command: "info",
-                       jsonObject: null,
+                       body: null,
                        authHeaders: AuthHeaders,
                        cts: default
                        )
@@ -84,7 +85,7 @@ namespace AndreasReitberger.API.Moonraker
                 result = await SendRestApiRequestAsync(MoonrakerCommandBase.printer, Method.Get, "info")
                     .ConfigureAwait(false);
                 */
-                KlipperPrinterStateMessageRespone? state = GetObjectFromJson<KlipperPrinterStateMessageRespone>(result?.Result, NewtonsoftJsonSerializerSettings);
+                KlipperPrinterStateMessageRespone? state = JsonConvertHelper.ToObject<KlipperPrinterStateMessageRespone>(result?.Result, context: MoonrakerClientSourceGenerationContext.Default);
                 return state?.Result;
             }
             catch (Exception exc)
@@ -103,7 +104,7 @@ namespace AndreasReitberger.API.Moonraker
                        requestTargetUri: targetUri,
                        method: Method.Post,
                        command: "emergency_stop",
-                       jsonObject: null,
+                       body: null,
                        authHeaders: AuthHeaders,
                        cts: default
                        )
@@ -131,7 +132,7 @@ namespace AndreasReitberger.API.Moonraker
                        requestTargetUri: targetUri,
                        method: Method.Post,
                        command: "restart",
-                       jsonObject: null,
+                       body: null,
                        authHeaders: AuthHeaders,
                        cts: default
                        )
@@ -159,7 +160,7 @@ namespace AndreasReitberger.API.Moonraker
                        requestTargetUri: targetUri,
                        method: Method.Post,
                        command: "firmware_restart",
-                       jsonObject: null,
+                       body: null,
                        authHeaders: AuthHeaders,
                        cts: default
                        )
@@ -287,7 +288,7 @@ namespace AndreasReitberger.API.Moonraker
                        requestTargetUri: targetUri,
                        method: Method.Get,
                        command: "objects/list",
-                       jsonObject: null,
+                       body: null,
                        authHeaders: AuthHeaders,
                        cts: default
                        )
@@ -297,7 +298,7 @@ namespace AndreasReitberger.API.Moonraker
                     await SendRestApiRequestAsync(MoonrakerCommandBase.printer, Method.Get, "objects/list")
                     .ConfigureAwait(false);
                 */
-                KlipperActionListRespone? state = GetObjectFromJson<KlipperActionListRespone>(result?.Result, NewtonsoftJsonSerializerSettings);
+                KlipperActionListRespone? state = JsonConvertHelper.ToObject<KlipperActionListRespone>(result?.Result, context: MoonrakerClientSourceGenerationContext.Default);
                 if (!string.IsNullOrEmpty(startsWith))
                 {
                     resultObject = [.. state?.Result?.Objects.Where(obj => obj.StartsWith(startsWith)) ?? []];
@@ -322,310 +323,167 @@ namespace AndreasReitberger.API.Moonraker
             Dictionary<string, object> resultObject = [];
             try
             {
-                Dictionary<string, string> urlSegments = [];
+                List<Tuple<string, string>> urlSegments = [];
                 foreach (KeyValuePair<string, string> obj in objects)
                 {
                     // Do not query macros here, there is an extra method for this.
                     if (obj.Key.StartsWith("gcode_macro")) continue;
-                    urlSegments.Add(obj.Key, obj.Value);
+                    urlSegments.Add(new(obj.Key, obj.Value));
                 }
                 string targetUri = $"{MoonrakerCommands.Printer}";
                 result = await SendRestApiRequestAsync(
                        requestTargetUri: targetUri,
                        method: Method.Get,
                        command: "objects/query",
-                       jsonObject: null,
+                       body: null,
                        authHeaders: AuthHeaders,
                        urlSegments: urlSegments,
                        cts: default
                        )
                     .ConfigureAwait(false);
-                /*
-                result = await SendRestApiRequestAsync(MoonrakerCommandBase.printer, Method.Get, "objects/query", jsonObject: null, cts: default, urlSegments: urlSegments)
-                    .ConfigureAwait(false);
-                */
-                KlipperPrinterStatusRespone? queryResult = GetObjectFromJson<KlipperPrinterStatusRespone>(result?.Result, NewtonsoftJsonSerializerSettings);
-                if (queryResult?.Result?.Status is JObject jsonObject)
-                {
-                    foreach (JProperty property in jsonObject.Children<JProperty>())
-                    {
-                        Stack<JToken> avilableProperties = new(jsonObject.Children<JToken>());
-                        do
-                        {
-                            JToken token = avilableProperties.Pop();
-                            if (token is JProperty propTest)
-                            {
-                                // Get the childs for this tags
-                                if (propTest.Name.StartsWith("configfile") || propTest.Name.StartsWith("settings"))
-                                {
-                                    // Add all child properties back to the stack
-                                    List<JToken> children = token.Children().ToList();
-                                    foreach (JToken child in children)
-                                    {
-                                        avilableProperties.Push(child);
-                                    }
-                                    continue;
-                                }
-                            }
-                            else if (token is JToken childToken)
-                            {
-                                if (childToken?.First is not JProperty jp)
-                                    continue;
-                                /**/
-                                // Get the childs for this tags
-                                if (jp.Name.StartsWith("configfile") || jp.Name.StartsWith("settings"))
-                                {
-                                    // Add all child properties back to the stack
-                                    List<JToken> children = [.. token.Children()];
-                                    foreach (JToken child in children)
-                                    {
-                                        avilableProperties.Push(child);
-                                    }
-                                    continue;
-                                }
 
-                            }
-
-                            if (token is not JProperty parent)
-                            {
-                                // Add all child properties back to the stack
-                                List<JToken> chilTokens = [.. token.Children()];
-                                foreach (JToken child in chilTokens)
-                                {
-                                    avilableProperties.Push(child);
-                                }
-                                continue;
-                            }
-
-                            string name = parent.Name;
-                            string path = parent.Path;
-                            string jsonBody = parent.Value.ToString();
-                            switch (name)
-                            {
-                                case "probe":
-                                    KlipperStatusProbe? probe =
-                                        GetObjectFromJson<KlipperStatusProbe>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (probe is not null)
-                                        resultObject.Add(name, probe);
-                                    break;
-                                case "configfile":
-                                    KlipperStatusConfigfile? configFile =
-                                        GetObjectFromJson<KlipperStatusConfigfile>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (configFile is not null)
-                                        resultObject.Add(name, configFile);
-                                    break;
-                                case "query_endstops":
-                                    KlipperStatusQueryEndstops? endstops =
-                                        GetObjectFromJson<KlipperStatusQueryEndstops>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (endstops is not null)
-                                        resultObject.Add(name, endstops);
-                                    break;
-                                case "virtual_sdcard":
-                                    KlipperStatusVirtualSdcard? virtualSdcardState =
-                                        GetObjectFromJson<KlipperStatusVirtualSdcard>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (virtualSdcardState is not null)
-                                        resultObject.Add(name, virtualSdcardState);
-                                    break;
-                                case "display_status":
-                                    KlipperStatusDisplay? displayState =
-                                        GetObjectFromJson<KlipperStatusDisplay>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (displayState is not null)
-                                        resultObject.Add(name, displayState);
-                                    break;
-                                case "moonraker_stats":
-                                    MoonrakerStatInfo? notifyProcState =
-                                        GetObjectFromJson<MoonrakerStatInfo>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (notifyProcState is not null)
-                                        resultObject.Add(name, notifyProcState);
-                                    break;
-                                case "mcu":
-                                    KlipperStatusMcu? mcuState =
-                                        GetObjectFromJson<KlipperStatusMcu>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (mcuState is not null)
-                                        resultObject.Add(name, mcuState);
-                                    break;
-                                case "system_stats":
-                                    KlipperStatusSystemStats? systemState =
-                                        GetObjectFromJson<KlipperStatusSystemStats>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (systemState is not null)
-                                        resultObject.Add(name, systemState);
-                                    break;
-                                case "cpu_temp":
-                                    double cpuTemp =
-                                        GetObjectFromJson<double>(jsonBody.Replace(",", "."));
-                                    resultObject.Add(name, cpuTemp);
-                                    break;
-                                case "websocket_connections":
-                                    int wsConnections =
-                                        GetObjectFromJson<int>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    resultObject.Add(name, wsConnections);
-                                    break;
-                                case "network":
-                                    Dictionary<string, KlipperNetworkInterface>? network =
-                                        GetObjectFromJson<Dictionary<string, KlipperNetworkInterface>>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (network is not null)
-                                        resultObject.Add(name, network);
-                                    break;
-                                case "gcode_move":
-                                    KlipperStatusGcodeMove? gcodeMoveState =
-                                        GetObjectFromJson<KlipperStatusGcodeMove>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (gcodeMoveState is not null)
-                                        resultObject.Add(name, gcodeMoveState);
-                                    break;
-                                case "print_stats":
-                                    KlipperStatusPrintStats? printStats =
-                                        GetObjectFromJson<KlipperStatusPrintStats>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (printStats is not null)
-                                    {
-                                        printStats.ValidPrintState = jsonBody.Contains("state");
-                                        resultObject.Add(name, printStats);
-                                    }
-                                    break;
-                                case "fan":
-                                    KlipperStatusFan? fanState =
-                                        GetObjectFromJson<KlipperStatusFan>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (fanState is not null)
-                                        resultObject.Add(name, fanState);
-                                    break;
-                                case "toolhead":
-                                    KlipperStatusToolhead? toolhead =
-                                        GetObjectFromJson<KlipperStatusToolhead>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (toolhead is not null)
-                                        resultObject.Add(name, toolhead);
-                                    break;
-                                case "heater_bed":
-                                    // In the status report the temp is missing, so do not parse the heater then.
-                                    //if (!jsonBody.Contains("temperature")) break;
-                                    if (path.EndsWith("settings.heater_bed"))
-                                    {
-                                        KlipperConfigHeaterBed? settingsHeaterBed =
-                                            GetObjectFromJson<KlipperConfigHeaterBed>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                        if (settingsHeaterBed is not null)
-                                            resultObject.Add(name, settingsHeaterBed);
-                                    }
-                                    else
-                                    {
-                                        KlipperStatusHeaterBed? heaterBed =
-                                            GetObjectFromJson<KlipperStatusHeaterBed>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                        if (heaterBed is not null)
-                                            resultObject.Add(name, heaterBed);
-                                    }
-                                    break;
-                                case "extruder":
-                                case "extruder1":
-                                case "extruder2":
-                                case "extruder3":
-                                    // In the status report the temp is missing, so do not parse the heater then.
-                                    //if (!jsonBody.Contains("temperature")) break;
-                                    if (path.EndsWith("settings.extruder"))
-                                    {
-                                        KlipperConfigExtruder? settingsExtruder =
-                                            GetObjectFromJson<KlipperConfigExtruder>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                        if (settingsExtruder is not null)
-                                            resultObject.Add(name, settingsExtruder);
-                                    }
-                                    else
-                                    {
-                                        KlipperStatusExtruder? extruder =
-                                            GetObjectFromJson<KlipperStatusExtruder>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                        if (extruder is not null)
-                                            resultObject.Add(name, extruder);
-                                    }
-                                    break;
-                                case "motion_report":
-                                    KlipperStatusMotionReport? motionReport =
-                                        GetObjectFromJson<KlipperStatusMotionReport>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (motionReport is not null)
-                                        resultObject.Add(name, motionReport);
-                                    break;
-                                case "idle_timeout":
-                                    KlipperStatusIdleTimeout? idleTimeout =
-                                        GetObjectFromJson<KlipperStatusIdleTimeout>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (idleTimeout is not null)
-                                    {
-                                        idleTimeout.ValidState = jsonBody.Contains("state");
-                                        resultObject.Add(name, idleTimeout);
-                                    }
-                                    break;
-                                case "filament_switch_sensor fsensor":
-                                    KlipperStatusFilamentSensor? fSensor =
-                                        GetObjectFromJson<KlipperStatusFilamentSensor>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (fSensor is not null)
-                                        resultObject.Add(name, fSensor);
-                                    break;
-                                case "pause_resume":
-                                    KlipperStatusPauseResume? pauseResume =
-                                        GetObjectFromJson<KlipperStatusPauseResume>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (pauseResume is not null)
-                                        resultObject.Add(name, pauseResume);
-                                    break;
-                                case "action":
-                                    string action = jsonBody;
-                                    resultObject.Add(name, action);
-                                    break;
-                                case "bed_mesh":
-                                    KlipperStatusMesh? mesh =
-                                        GetObjectFromJson<KlipperStatusMesh>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (mesh is not null)
-                                        resultObject.Add(name, mesh);
-                                    break;
-                                case "job":
-                                    KlipperStatusJob? job =
-                                        GetObjectFromJson<KlipperStatusJob>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                    if (job is not null)
-                                        resultObject.Add(name, job);
-                                    break;
-                                default:
-#if DEBUG
-                                    Console.WriteLine($"No Json object found for '{name}' => '{jsonBody}");
-#endif
-                                    if (name.StartsWith("gcode_macro"))
-                                    {
-                                        KlipperGcodeMacro? gcMacro =
-                                            GetObjectFromJson<KlipperGcodeMacro>(jsonBody, NewtonsoftJsonSerializerSettings);
-                                        if (gcMacro is not null)
-                                        {
-                                            if (string.IsNullOrEmpty(gcMacro.Name))
-                                            {
-                                                gcMacro.Name = name.Replace("gcode_macro", string.Empty).Trim();
-                                            }
-                                            resultObject.Add(name, gcMacro);
-                                        }
-                                    }
-                                    else
-                                    {
-                                        // If no parser found, pass the json object instead
-                                        resultObject.Add(name, parent.Value);
-                                    }
-#if ConcurrentDictionary
-                                    ConcurrentDictionary<string, string> loggedResults = new(IgnoredJsonResults);
-#else
-                                    Dictionary<string, string> loggedResults = new(IgnoredJsonResults);
-#endif
-                                    if (!loggedResults.ContainsKey(name))
-                                    {
-                                        // Log unused json results for further releases
-#if ConcurrentDictionary
-                                        loggedResults.TryAdd(name, jsonBody);
-#else
-                                        loggedResults.Add(name, jsonBody);
-#endif
-                                        IgnoredJsonResults = loggedResults;
-                                    }
-                                    break;
-                            }
-
-                        }
-                        while (avilableProperties.Count > 0);
-                    }
-                }
+                KlipperPrinterStatusRespone? queryResult = JsonConvertHelper.ToObject<KlipperPrinterStatusRespone>(result?.Result, context: MoonrakerClientSourceGenerationContext.Default);
+                JsonObject? statusObject = GetStatusJsonObject(queryResult?.Result?.Status);
+                if (statusObject is not null)
+                    resultObject = ParsePrinterObjectStatus(statusObject);
                 return resultObject;
+
             }
             catch (Exception exc)
             {
                 OnError(new UnhandledExceptionEventArgs(exc, false));
                 return resultObject;
             }
+        }
+
+        internal static JsonObject? GetStatusJsonObject(object? status)
+        {
+            return status switch
+            {
+                JsonObject jsonObject => jsonObject,
+                JsonElement jsonElement when jsonElement.ValueKind == JsonValueKind.Object =>
+                    JsonNode.Parse(jsonElement.GetRawText()) as JsonObject,
+                _ => null,
+            };
+        }
+
+        internal Dictionary<string, object> ParsePrinterObjectStatus(JsonObject jsonObject)
+        {
+            Dictionary<string, object> result = [];
+            foreach (KeyValuePair<string, JsonNode?> rootProperty in jsonObject)
+            {
+                if (rootProperty.Value is null)
+                    continue;
+
+                Stack<(string Name, string Path, JsonNode Value)> availableProperties = new();
+                availableProperties.Push((rootProperty.Key, $"status.{rootProperty.Key}", rootProperty.Value));
+                while (availableProperties.Count > 0)
+                {
+                    (string name, string path, JsonNode value) = availableProperties.Pop();
+                    if ((name.StartsWith("configfile", StringComparison.Ordinal) ||
+                         name.StartsWith("settings", StringComparison.Ordinal)) &&
+                        value is JsonObject childObject)
+                    {
+                        foreach (KeyValuePair<string, JsonNode?> child in childObject)
+                        {
+                            if (child.Value is not null)
+                                availableProperties.Push((child.Key, $"{path}.{child.Key}", child.Value));
+                        }
+                        continue;
+                    }
+
+                    string jsonBody = value.ToString();
+                    object? parsedValue = name switch
+                    {
+                        "probe" => JsonConvertHelper.ToObject<KlipperStatusProbe>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "configfile" => JsonConvertHelper.ToObject<KlipperStatusConfigfile>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "query_endstops" => JsonConvertHelper.ToObject<KlipperStatusQueryEndstops>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "virtual_sdcard" => JsonConvertHelper.ToObject<KlipperStatusVirtualSdcard>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "display_status" => JsonConvertHelper.ToObject<KlipperStatusDisplay>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "moonraker_stats" => JsonConvertHelper.ToObject<MoonrakerStatInfo>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "mcu" => JsonConvertHelper.ToObject<KlipperStatusMcu>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "system_stats" => JsonConvertHelper.ToObject<KlipperStatusSystemStats>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "cpu_temp" => JsonConvertHelper.ToObject<double>(jsonBody.Replace(",", ".")),
+                        "websocket_connections" => JsonConvertHelper.ToObject<int>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "network" => JsonConvertHelper.ToObject<Dictionary<string, KlipperNetworkInterface>>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "gcode_move" => JsonConvertHelper.ToObject<KlipperStatusGcodeMove>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "print_stats" => ParsePrintStats(jsonBody),
+                        "fan" => JsonConvertHelper.ToObject<KlipperStatusFan>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "toolhead" => JsonConvertHelper.ToObject<KlipperStatusToolhead>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "heater_bed" when path.EndsWith("settings.heater_bed", StringComparison.Ordinal) =>
+                            JsonConvertHelper.ToObject<KlipperConfigHeaterBed>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "heater_bed" => JsonConvertHelper.ToObject<KlipperStatusHeaterBed>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "extruder" or "extruder1" or "extruder2" or "extruder3"
+                            when path.EndsWith("settings.extruder", StringComparison.Ordinal) =>
+                            JsonConvertHelper.ToObject<KlipperConfigExtruder>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "extruder" or "extruder1" or "extruder2" or "extruder3" =>
+                            JsonConvertHelper.ToObject<KlipperStatusExtruder>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "motion_report" => JsonConvertHelper.ToObject<KlipperStatusMotionReport>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "idle_timeout" => ParseIdleTimeout(jsonBody),
+                        "filament_switch_sensor fsensor" => JsonConvertHelper.ToObject<KlipperStatusFilamentSensor>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "pause_resume" => JsonConvertHelper.ToObject<KlipperStatusPauseResume>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "action" => jsonBody,
+                        "bed_mesh" => JsonConvertHelper.ToObject<KlipperStatusMesh>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "job" => JsonConvertHelper.ToObject<KlipperStatusJob>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        _ => ParseUnknownPrinterObject(name, jsonBody, value),
+                    };
+
+                    if (parsedValue is not null)
+                        result.Add(name, parsedValue);
+                }
+            }
+
+            return result;
+        }
+
+        private static KlipperStatusPrintStats? ParsePrintStats(string jsonBody)
+        {
+            KlipperStatusPrintStats? printStats =
+                JsonConvertHelper.ToObject<KlipperStatusPrintStats>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
+            if (printStats is not null)
+                printStats.ValidPrintState = jsonBody.Contains("state", StringComparison.Ordinal);
+            return printStats;
+        }
+
+        private static KlipperStatusIdleTimeout? ParseIdleTimeout(string jsonBody)
+        {
+            KlipperStatusIdleTimeout? idleTimeout =
+                JsonConvertHelper.ToObject<KlipperStatusIdleTimeout>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
+            if (idleTimeout is not null)
+                idleTimeout.ValidState = jsonBody.Contains("state", StringComparison.Ordinal);
+            return idleTimeout;
+        }
+
+        private object? ParseUnknownPrinterObject(string name, string jsonBody, JsonNode value)
+        {
+#if DEBUG
+            Console.WriteLine($"No Json object found for '{name}' => '{jsonBody}");
+#endif
+            object? parsedValue = value;
+            if (name.StartsWith("gcode_macro", StringComparison.Ordinal))
+            {
+                KlipperGcodeMacro? gcMacro =
+                    JsonConvertHelper.ToObject<KlipperGcodeMacro>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
+                if (gcMacro is not null && string.IsNullOrEmpty(gcMacro.Name))
+                    gcMacro.Name = name.Replace("gcode_macro", string.Empty, StringComparison.Ordinal).Trim();
+                parsedValue = gcMacro;
+            }
+
+#if ConcurrentDictionary
+            ConcurrentDictionary<string, string> loggedResults = new(IgnoredJsonResults);
+#else
+            Dictionary<string, string> loggedResults = new(IgnoredJsonResults);
+#endif
+            if (!loggedResults.ContainsKey(name))
+            {
+#if ConcurrentDictionary
+                loggedResults.TryAdd(name, jsonBody);
+#else
+                loggedResults.Add(name, jsonBody);
+#endif
+                IgnoredJsonResults = loggedResults;
+            }
+            return parsedValue;
         }
 
         public async Task<Dictionary<string, KlipperGcodeMacro>> GetGcodeMacrosAsync()
@@ -641,10 +499,13 @@ namespace AndreasReitberger.API.Moonraker
 
                 Dictionary<string, object> settings = await QueryPrinterObjectStatusAsync(objects).ConfigureAwait(false);
 #if NETSTANDARD || NET6_0_OR_GREATER
-                IEnumerable<KeyValuePair<string, KlipperGcodeMacro>> macros =
-                    settings.Where(keypair => keypair.Key.StartsWith("gcode_macro"))
-                    .Select(pair => new KeyValuePair<string, KlipperGcodeMacro>(pair.Key, pair.Value as KlipperGcodeMacro));
-                return new(macros);
+                List<KeyValuePair<string, KlipperGcodeMacro>> macros = [];
+                foreach (KeyValuePair<string, object> pair in settings)
+                {
+                    if (pair.Key.StartsWith("gcode_macro") && pair.Value is KlipperGcodeMacro macro)
+                        macros.Add(new(pair.Key, macro));
+                }
+                return [with(macros)];
 #else
                 List<KeyValuePair<string, KlipperGcodeMacro>> macros =
                     settings.Where(keypair => keypair.Key.StartsWith("gcode_macro"))
@@ -682,34 +543,30 @@ namespace AndreasReitberger.API.Moonraker
             Dictionary<string, KlipperStatusFilamentSensor> resultObject = [];
             try
             {
-                Dictionary<string, string> urlSegments = [];
+                List<Tuple<string, string>> urlSegments = [];
                 if (macros is not null)
                 {
                     foreach (KeyValuePair<string, string> obj in macros)
                     {
-                        urlSegments.Add(obj.Key, obj.Value);
+                        urlSegments.Add(new(obj.Key, obj.Value));
                     }
                 }
                 else
                 {
-                    urlSegments.Add("filament_switch_sensor", string.Empty);
+                    urlSegments.Add(new("filament_switch_sensor", string.Empty));
                 }
                 string targetUri = $"{MoonrakerCommands.Printer}";
                 result = await SendRestApiRequestAsync(
                        requestTargetUri: targetUri,
                        method: Method.Get,
                        command: "objects/query",
-                       jsonObject: null,
+                       body: null,
                        authHeaders: AuthHeaders,
                        urlSegments: urlSegments,
                        cts: default
                        )
                     .ConfigureAwait(false);
-                /*
-                result = await SendRestApiRequestAsync(MoonrakerCommandBase.printer, Method.Get, "objects/query", jsonObject: null, cts: default, urlSegments: urlSegments)
-                    .ConfigureAwait(false);
-                */
-                KlipperFilamentSensorsRespone? queryResult = GetObjectFromJson<KlipperFilamentSensorsRespone>(result?.Result, NewtonsoftJsonSerializerSettings);
+                KlipperFilamentSensorsRespone? queryResult = JsonConvertHelper.ToObject<KlipperFilamentSensorsRespone>(result?.Result, context: MoonrakerClientSourceGenerationContext.Default);
                 return queryResult?.Result?.Status ?? resultObject;
             }
             catch (Exception exc)
@@ -1143,16 +1000,16 @@ namespace AndreasReitberger.API.Moonraker
             string? resultObject = "";
             try
             {
-                Dictionary<string, string> urlSegments = new()
-                {
-                    { "connection_id", $"{connectionId}" }
-                };
+                List<Tuple<string, string>> urlSegments = 
+                [
+                    new("connection_id", $"{connectionId}")
+                ];
 
                 for (int i = 0; i < objects.Count; i++)
                 {
                     string key = objects[i];
                     string value = string.Empty;
-                    urlSegments.Add(key, value);
+                    urlSegments.Add(new(key, value));
                 }
 
                 string targetUri = $"{MoonrakerCommands.Printer}";
@@ -1160,16 +1017,12 @@ namespace AndreasReitberger.API.Moonraker
                        requestTargetUri: targetUri,
                        method: Method.Post,
                        command: "objects/subscribe",
-                       jsonObject: null,
+                       body: null,
                        authHeaders: AuthHeaders,
                        urlSegments: urlSegments,
                        cts: default
                        )
                     .ConfigureAwait(false);
-                /*
-                result = await SendRestApiRequestAsync(MoonrakerCommandBase.printer, Method.Post, "objects/subscribe", jsonObject: null, cts: default, urlSegments: urlSegments)
-                    .ConfigureAwait(false);
-                */
                 return result?.Result ?? resultObject;
             }
             catch (Exception exc)
@@ -1195,13 +1048,13 @@ namespace AndreasReitberger.API.Moonraker
                        requestTargetUri: targetUri,
                        method: Method.Get,
                        command: "query_endstops/status",
-                       jsonObject: null,
+                       body: null,
                        authHeaders: AuthHeaders,
                        cts: default
                        )
                     .ConfigureAwait(false);
                 //result = await SendRestApiRequestAsync(MoonrakerCommandBase.printer, Method.Get, "query_endstops/status").ConfigureAwait(false);
-                KlipperEndstopQueryRespone? queryResult = GetObjectFromJson<KlipperEndstopQueryRespone>(result?.Result, NewtonsoftJsonSerializerSettings);
+                KlipperEndstopQueryRespone? queryResult = JsonConvertHelper.ToObject<KlipperEndstopQueryRespone>(result?.Result, context: MoonrakerClientSourceGenerationContext.Default);
                 return queryResult?.Result;
             }
             catch (Exception exc)
