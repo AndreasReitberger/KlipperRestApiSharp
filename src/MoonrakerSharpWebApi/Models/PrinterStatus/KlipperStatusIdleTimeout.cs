@@ -7,7 +7,7 @@ namespace AndreasReitberger.API.Moonraker.Models
         #region Properties
         [ObservableProperty]
         [JsonPropertyName("state")]
-        //[field: JsonConverter(typeof(StringEnumConverter), true)]
+        [JsonConverter(typeof(EnumMemberStringJsonConverter<KlipperIdleStates>))]
         public partial KlipperIdleStates State { get; set; }
 
         [ObservableProperty]

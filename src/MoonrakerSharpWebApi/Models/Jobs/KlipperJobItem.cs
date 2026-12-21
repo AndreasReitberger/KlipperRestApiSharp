@@ -28,7 +28,7 @@ namespace AndreasReitberger.API.Moonraker.Models
 
         [ObservableProperty]
         [JsonPropertyName("status")]
-        //[field: JsonConverter(typeof(StringEnumConverter), true)]
+        [JsonConverter(typeof(EnumMemberStringJsonConverter<KlipperJobStates>))]
         public partial KlipperJobStates Status { get; set; }
 
 

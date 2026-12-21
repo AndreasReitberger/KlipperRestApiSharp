@@ -1,4 +1,5 @@
 ﻿global using AndreasReitberger.API.Moonraker.SourceGeneration;
+global using AndreasReitberger.API.Moonraker.Converters;
 global using AndreasReitberger.Shared.Core.Utilities;
 global using CommunityToolkit.Mvvm.ComponentModel;
 global using RestSharp;

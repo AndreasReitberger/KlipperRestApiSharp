@@ -19,8 +19,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <PackageReference Include="Print3dServer.Core" Version="1.0.6" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MoonrakerSharpWebApi.Test" />
   </ItemGroup>
 
   <ItemGroup>

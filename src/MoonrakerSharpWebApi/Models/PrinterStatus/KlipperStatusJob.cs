@@ -59,7 +59,7 @@ namespace AndreasReitberger.API.Moonraker.Models
 
         [ObservableProperty]
         [JsonPropertyName("status")]
-        //[field: JsonConverter(typeof(StringEnumConverter), true)]
+        [JsonConverter(typeof(EnumMemberStringJsonConverter<Print3dJobState>))]
         public partial Print3dJobState? State { get; set; }
 
         [ObservableProperty]

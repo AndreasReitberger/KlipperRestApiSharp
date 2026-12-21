@@ -159,7 +159,7 @@ namespace MoonrakerSharpWebApi.Test
         }
 
         [Test]
-        public void SerializeAllTypesWithJsonNewtonsoftTest()
+        public void SerializeAllTypesWithSystemTextJsonTest()
         {
             var dir = @"TestResults\Serialization\";
             Directory.CreateDirectory(dir);

@@ -23,7 +23,7 @@ namespace AndreasReitberger.API.Moonraker.Models
 
         [ObservableProperty]
         [JsonPropertyName("state")]
-        //[field: JsonConverter(typeof(StringEnumConverter), true)]
+        [JsonConverter(typeof(EnumMemberStringJsonConverter<KlipperPrintStates>))]
         public partial KlipperPrintStates State { get; set; }
 
         [ObservableProperty]

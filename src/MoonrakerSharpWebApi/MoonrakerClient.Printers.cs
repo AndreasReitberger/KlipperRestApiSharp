@@ -343,309 +343,147 @@ namespace AndreasReitberger.API.Moonraker
                     .ConfigureAwait(false);
 
                 KlipperPrinterStatusRespone? queryResult = JsonConvertHelper.ToObject<KlipperPrinterStatusRespone>(result?.Result, context: MoonrakerClientSourceGenerationContext.Default);
-                if (queryResult?.Result?.Status is JsonObject jsonObject)
-                {
-                    foreach (KeyValuePair<string, JsonNode?> property in jsonObject)
-                    {
-                        Stack<JsonNode> availableProperties = new(jsonObject.Select(kvp => kvp.Value).Where(v => v != null)!);
-                        do
-                        {
-                            JsonNode token = availableProperties.Pop();
-                            if (token is JsonObject propTest)
-                            {
-                                // Get the childs for this tags
-                                foreach (KeyValuePair<string, JsonNode?> prop in propTest)
-                                {
-                                    if (prop.Key.StartsWith("configfile") ||
-                                        prop.Key.StartsWith("settings"))
-                                    {
-                                        // Kinder auf den Stack legen
-                                        if (prop.Value is JsonObject childObj)
-                                        {
-                                            foreach (var child in childObj)
-                                            {
-                                                if (child.Value != null)
-                                                    availableProperties.Push(child.Value);
-                                            }
-                                        }
-                                        continue;
-                                    }
-                                }
-                                /*
-                                if (propTest.Name.StartsWith("configfile") || propTest.Name.StartsWith("settings"))
-                                {
-                                    // Add all child properties back to the stack
-                                    List<JToken> children = token.Children().ToList();
-                                    foreach (JToken child in children)
-                                    {
-                                        avilableProperties.Push(child);
-                                    }
-                                    continue;
-                                }
-                                */
-                            }
-                            /*
-                            else if (token is JToken childToken)
-                            {
-                                if (childToken?.First is not JProperty jp)
-                                    continue;
-                                // Get the childs for this tags
-                                if (jp.Name.StartsWith("configfile") || jp.Name.StartsWith("settings"))
-                                {
-                                    // Add all child properties back to the stack
-                                    List<JToken> children = [.. token.Children()];
-                                    foreach (JToken child in children)
-                                    {
-                                        avilableProperties.Push(child);
-                                    }
-                                    continue;
-                                }
-
-                            }
-                            if (token is not JProperty parent)
-                            {
-                                // Add all child properties back to the stack
-                                List<JToken> chilTokens = [.. token.Children()];
-                                foreach (JToken child in chilTokens)
-                                {
-                                    avilableProperties.Push(child);
-                                }
-                                continue;
-                            }
-                            */
-
-                            // DEBUG THIS FIRST WITH A LIVE SESSION!!!!
-                            throw new NotImplementedException("This part of the code needs to be debugged and implemented properly. The current implementation is incomplete and may not handle all cases correctly.");
-                            /*
-                            string name = parent.Name;
-                            string path = parent.Path;
-                            string jsonBody = parent.Value.ToString();
-                            switch (name)
-                            {
-                                case "probe":
-                                    KlipperStatusProbe? probe =
-                                        JsonConvertHelper.ToObject<KlipperStatusProbe>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (probe is not null)
-                                        resultObject.Add(name, probe);
-                                    break;
-                                case "configfile":
-                                    KlipperStatusConfigfile? configFile =
-                                        JsonConvertHelper.ToObject<KlipperStatusConfigfile>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (configFile is not null)
-                                        resultObject.Add(name, configFile);
-                                    break;
-                                case "query_endstops":
-                                    KlipperStatusQueryEndstops? endstops =
-                                        JsonConvertHelper.ToObject<KlipperStatusQueryEndstops>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (endstops is not null)
-                                        resultObject.Add(name, endstops);
-                                    break;
-                                case "virtual_sdcard":
-                                    KlipperStatusVirtualSdcard? virtualSdcardState =
-                                        JsonConvertHelper.ToObject<KlipperStatusVirtualSdcard>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (virtualSdcardState is not null)
-                                        resultObject.Add(name, virtualSdcardState);
-                                    break;
-                                case "display_status":
-                                    KlipperStatusDisplay? displayState =
-                                        JsonConvertHelper.ToObject<KlipperStatusDisplay>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (displayState is not null)
-                                        resultObject.Add(name, displayState);
-                                    break;
-                                case "moonraker_stats":
-                                    MoonrakerStatInfo? notifyProcState =
-                                        JsonConvertHelper.ToObject<MoonrakerStatInfo>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (notifyProcState is not null)
-                                        resultObject.Add(name, notifyProcState);
-                                    break;
-                                case "mcu":
-                                    KlipperStatusMcu? mcuState =
-                                        JsonConvertHelper.ToObject<KlipperStatusMcu>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (mcuState is not null)
-                                        resultObject.Add(name, mcuState);
-                                    break;
-                                case "system_stats":
-                                    KlipperStatusSystemStats? systemState =
-                                        JsonConvertHelper.ToObject<KlipperStatusSystemStats>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (systemState is not null)
-                                        resultObject.Add(name, systemState);
-                                    break;
-                                case "cpu_temp":
-                                    double cpuTemp =
-                                        JsonConvertHelper.ToObject<double>(jsonBody.Replace(",", "."));
-                                    resultObject.Add(name, cpuTemp);
-                                    break;
-                                case "websocket_connections":
-                                    int wsConnections =
-                                        JsonConvertHelper.ToObject<int>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    resultObject.Add(name, wsConnections);
-                                    break;
-                                case "network":
-                                    Dictionary<string, KlipperNetworkInterface>? network =
-                                        JsonConvertHelper.ToObject<Dictionary<string, KlipperNetworkInterface>>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (network is not null)
-                                        resultObject.Add(name, network);
-                                    break;
-                                case "gcode_move":
-                                    KlipperStatusGcodeMove? gcodeMoveState =
-                                        JsonConvertHelper.ToObject<KlipperStatusGcodeMove>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (gcodeMoveState is not null)
-                                        resultObject.Add(name, gcodeMoveState);
-                                    break;
-                                case "print_stats":
-                                    KlipperStatusPrintStats? printStats =
-                                        JsonConvertHelper.ToObject<KlipperStatusPrintStats>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (printStats is not null)
-                                    {
-                                        printStats.ValidPrintState = jsonBody.Contains("state");
-                                        resultObject.Add(name, printStats);
-                                    }
-                                    break;
-                                case "fan":
-                                    KlipperStatusFan? fanState =
-                                        JsonConvertHelper.ToObject<KlipperStatusFan>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (fanState is not null)
-                                        resultObject.Add(name, fanState);
-                                    break;
-                                case "toolhead":
-                                    KlipperStatusToolhead? toolhead =
-                                        JsonConvertHelper.ToObject<KlipperStatusToolhead>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (toolhead is not null)
-                                        resultObject.Add(name, toolhead);
-                                    break;
-                                case "heater_bed":
-                                    // In the status report the temp is missing, so do not parse the heater then.
-                                    //if (!jsonBody.Contains("temperature")) break;
-                                    if (path.EndsWith("settings.heater_bed"))
-                                    {
-                                        KlipperConfigHeaterBed? settingsHeaterBed =
-                                            JsonConvertHelper.ToObject<KlipperConfigHeaterBed>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                        if (settingsHeaterBed is not null)
-                                            resultObject.Add(name, settingsHeaterBed);
-                                    }
-                                    else
-                                    {
-                                        KlipperStatusHeaterBed? heaterBed =
-                                            JsonConvertHelper.ToObject<KlipperStatusHeaterBed>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                        if (heaterBed is not null)
-                                            resultObject.Add(name, heaterBed);
-                                    }
-                                    break;
-                                case "extruder":
-                                case "extruder1":
-                                case "extruder2":
-                                case "extruder3":
-                                    // In the status report the temp is missing, so do not parse the heater then.
-                                    //if (!jsonBody.Contains("temperature")) break;
-                                    if (path.EndsWith("settings.extruder"))
-                                    {
-                                        KlipperConfigExtruder? settingsExtruder =
-                                            JsonConvertHelper.ToObject<KlipperConfigExtruder>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                        if (settingsExtruder is not null)
-                                            resultObject.Add(name, settingsExtruder);
-                                    }
-                                    else
-                                    {
-                                        KlipperStatusExtruder? extruder =
-                                            JsonConvertHelper.ToObject<KlipperStatusExtruder>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                        if (extruder is not null)
-                                            resultObject.Add(name, extruder);
-                                    }
-                                    break;
-                                case "motion_report":
-                                    KlipperStatusMotionReport? motionReport =
-                                        JsonConvertHelper.ToObject<KlipperStatusMotionReport>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (motionReport is not null)
-                                        resultObject.Add(name, motionReport);
-                                    break;
-                                case "idle_timeout":
-                                    KlipperStatusIdleTimeout? idleTimeout =
-                                        JsonConvertHelper.ToObject<KlipperStatusIdleTimeout>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (idleTimeout is not null)
-                                    {
-                                        idleTimeout.ValidState = jsonBody.Contains("state");
-                                        resultObject.Add(name, idleTimeout);
-                                    }
-                                    break;
-                                case "filament_switch_sensor fsensor":
-                                    KlipperStatusFilamentSensor? fSensor =
-                                        JsonConvertHelper.ToObject<KlipperStatusFilamentSensor>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (fSensor is not null)
-                                        resultObject.Add(name, fSensor);
-                                    break;
-                                case "pause_resume":
-                                    KlipperStatusPauseResume? pauseResume =
-                                        JsonConvertHelper.ToObject<KlipperStatusPauseResume>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (pauseResume is not null)
-                                        resultObject.Add(name, pauseResume);
-                                    break;
-                                case "action":
-                                    string action = jsonBody;
-                                    resultObject.Add(name, action);
-                                    break;
-                                case "bed_mesh":
-                                    KlipperStatusMesh? mesh =
-                                        JsonConvertHelper.ToObject<KlipperStatusMesh>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (mesh is not null)
-                                        resultObject.Add(name, mesh);
-                                    break;
-                                case "job":
-                                    KlipperStatusJob? job =
-                                        JsonConvertHelper.ToObject<KlipperStatusJob>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                    if (job is not null)
-                                        resultObject.Add(name, job);
-                                    break;
-                                default:
-#if DEBUG
-                                    Console.WriteLine($"No Json object found for '{name}' => '{jsonBody}");
-#endif
-                                    if (name.StartsWith("gcode_macro"))
-                                    {
-                                        KlipperGcodeMacro? gcMacro =
-                                            JsonConvertHelper.ToObject<KlipperGcodeMacro>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
-                                        if (gcMacro is not null)
-                                        {
-                                            if (string.IsNullOrEmpty(gcMacro.Name))
-                                            {
-                                                gcMacro.Name = name.Replace("gcode_macro", string.Empty).Trim();
-                                            }
-                                            resultObject.Add(name, gcMacro);
-                                        }
-                                    }
-                                    else
-                                    {
-                                        // If no parser found, pass the json object instead
-                                        resultObject.Add(name, parent.Value);
-                                    }
-#if ConcurrentDictionary
-                                    ConcurrentDictionary<string, string> loggedResults = new(IgnoredJsonResults);
-#else
-                                    Dictionary<string, string> loggedResults = new(IgnoredJsonResults);
-#endif
-                                    if (!loggedResults.ContainsKey(name))
-                                    {
-                                        // Log unused json results for further releases
-#if ConcurrentDictionary
-                                        loggedResults.TryAdd(name, jsonBody);
-#else
-                                        loggedResults.Add(name, jsonBody);
-#endif
-                                        IgnoredJsonResults = loggedResults;
-                                    }
-                                    break;
-                            }
-                            */
-                        }
-                        while (availableProperties.Count > 0);
-                    }
-                }
+                JsonObject? statusObject = GetStatusJsonObject(queryResult?.Result?.Status);
+                if (statusObject is not null)
+                    resultObject = ParsePrinterObjectStatus(statusObject);
                 return resultObject;
+
             }
             catch (Exception exc)
             {
                 OnError(new UnhandledExceptionEventArgs(exc, false));
                 return resultObject;
             }
+        }
+
+        internal static JsonObject? GetStatusJsonObject(object? status)
+        {
+            return status switch
+            {
+                JsonObject jsonObject => jsonObject,
+                JsonElement jsonElement when jsonElement.ValueKind == JsonValueKind.Object =>
+                    JsonNode.Parse(jsonElement.GetRawText()) as JsonObject,
+                _ => null,
+            };
+        }
+
+        internal Dictionary<string, object> ParsePrinterObjectStatus(JsonObject jsonObject)
+        {
+            Dictionary<string, object> result = [];
+            foreach (KeyValuePair<string, JsonNode?> rootProperty in jsonObject)
+            {
+                if (rootProperty.Value is null)
+                    continue;
+
+                Stack<(string Name, string Path, JsonNode Value)> availableProperties = new();
+                availableProperties.Push((rootProperty.Key, $"status.{rootProperty.Key}", rootProperty.Value));
+                while (availableProperties.Count > 0)
+                {
+                    (string name, string path, JsonNode value) = availableProperties.Pop();
+                    if ((name.StartsWith("configfile", StringComparison.Ordinal) ||
+                         name.StartsWith("settings", StringComparison.Ordinal)) &&
+                        value is JsonObject childObject)
+                    {
+                        foreach (KeyValuePair<string, JsonNode?> child in childObject)
+                        {
+                            if (child.Value is not null)
+                                availableProperties.Push((child.Key, $"{path}.{child.Key}", child.Value));
+                        }
+                        continue;
+                    }
+
+                    string jsonBody = value.ToString();
+                    object? parsedValue = name switch
+                    {
+                        "probe" => JsonConvertHelper.ToObject<KlipperStatusProbe>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "configfile" => JsonConvertHelper.ToObject<KlipperStatusConfigfile>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "query_endstops" => JsonConvertHelper.ToObject<KlipperStatusQueryEndstops>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "virtual_sdcard" => JsonConvertHelper.ToObject<KlipperStatusVirtualSdcard>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "display_status" => JsonConvertHelper.ToObject<KlipperStatusDisplay>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "moonraker_stats" => JsonConvertHelper.ToObject<MoonrakerStatInfo>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "mcu" => JsonConvertHelper.ToObject<KlipperStatusMcu>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "system_stats" => JsonConvertHelper.ToObject<KlipperStatusSystemStats>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "cpu_temp" => JsonConvertHelper.ToObject<double>(jsonBody.Replace(",", ".")),
+                        "websocket_connections" => JsonConvertHelper.ToObject<int>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "network" => JsonConvertHelper.ToObject<Dictionary<string, KlipperNetworkInterface>>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "gcode_move" => JsonConvertHelper.ToObject<KlipperStatusGcodeMove>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "print_stats" => ParsePrintStats(jsonBody),
+                        "fan" => JsonConvertHelper.ToObject<KlipperStatusFan>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "toolhead" => JsonConvertHelper.ToObject<KlipperStatusToolhead>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "heater_bed" when path.EndsWith("settings.heater_bed", StringComparison.Ordinal) =>
+                            JsonConvertHelper.ToObject<KlipperConfigHeaterBed>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "heater_bed" => JsonConvertHelper.ToObject<KlipperStatusHeaterBed>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "extruder" or "extruder1" or "extruder2" or "extruder3"
+                            when path.EndsWith("settings.extruder", StringComparison.Ordinal) =>
+                            JsonConvertHelper.ToObject<KlipperConfigExtruder>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "extruder" or "extruder1" or "extruder2" or "extruder3" =>
+                            JsonConvertHelper.ToObject<KlipperStatusExtruder>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "motion_report" => JsonConvertHelper.ToObject<KlipperStatusMotionReport>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "idle_timeout" => ParseIdleTimeout(jsonBody),
+                        "filament_switch_sensor fsensor" => JsonConvertHelper.ToObject<KlipperStatusFilamentSensor>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "pause_resume" => JsonConvertHelper.ToObject<KlipperStatusPauseResume>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "action" => jsonBody,
+                        "bed_mesh" => JsonConvertHelper.ToObject<KlipperStatusMesh>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        "job" => JsonConvertHelper.ToObject<KlipperStatusJob>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default),
+                        _ => ParseUnknownPrinterObject(name, jsonBody, value),
+                    };
+
+                    if (parsedValue is not null)
+                        result.Add(name, parsedValue);
+                }
+            }
+
+            return result;
+        }
+
+        private static KlipperStatusPrintStats? ParsePrintStats(string jsonBody)
+        {
+            KlipperStatusPrintStats? printStats =
+                JsonConvertHelper.ToObject<KlipperStatusPrintStats>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
+            if (printStats is not null)
+                printStats.ValidPrintState = jsonBody.Contains("state", StringComparison.Ordinal);
+            return printStats;
+        }
+
+        private static KlipperStatusIdleTimeout? ParseIdleTimeout(string jsonBody)
+        {
+            KlipperStatusIdleTimeout? idleTimeout =
+                JsonConvertHelper.ToObject<KlipperStatusIdleTimeout>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
+            if (idleTimeout is not null)
+                idleTimeout.ValidState = jsonBody.Contains("state", StringComparison.Ordinal);
+            return idleTimeout;
+        }
+
+        private object? ParseUnknownPrinterObject(string name, string jsonBody, JsonNode value)
+        {
+#if DEBUG
+            Console.WriteLine($"No Json object found for '{name}' => '{jsonBody}");
+#endif
+            object? parsedValue = value;
+            if (name.StartsWith("gcode_macro", StringComparison.Ordinal))
+            {
+                KlipperGcodeMacro? gcMacro =
+                    JsonConvertHelper.ToObject<KlipperGcodeMacro>(jsonBody, context: MoonrakerClientSourceGenerationContext.Default);
+                if (gcMacro is not null && string.IsNullOrEmpty(gcMacro.Name))
+                    gcMacro.Name = name.Replace("gcode_macro", string.Empty, StringComparison.Ordinal).Trim();
+                parsedValue = gcMacro;
+            }
+
+#if ConcurrentDictionary
+            ConcurrentDictionary<string, string> loggedResults = new(IgnoredJsonResults);
+#else
+            Dictionary<string, string> loggedResults = new(IgnoredJsonResults);
+#endif
+            if (!loggedResults.ContainsKey(name))
+            {
+#if ConcurrentDictionary
+                loggedResults.TryAdd(name, jsonBody);
+#else
+                loggedResults.Add(name, jsonBody);
+#endif
+                IgnoredJsonResults = loggedResults;
+            }
+            return parsedValue;
         }
 
         public async Task<Dictionary<string, KlipperGcodeMacro>> GetGcodeMacrosAsync()
@@ -661,9 +499,12 @@ namespace AndreasReitberger.API.Moonraker
 
                 Dictionary<string, object> settings = await QueryPrinterObjectStatusAsync(objects).ConfigureAwait(false);
 #if NETSTANDARD || NET6_0_OR_GREATER
-                IEnumerable<KeyValuePair<string, KlipperGcodeMacro>> macros =
-                    settings.Where(keypair => keypair.Key.StartsWith("gcode_macro"))
-                    .Select(pair => new KeyValuePair<string, KlipperGcodeMacro>(pair.Key, pair.Value as KlipperGcodeMacro));
+                List<KeyValuePair<string, KlipperGcodeMacro>> macros = [];
+                foreach (KeyValuePair<string, object> pair in settings)
+                {
+                    if (pair.Key.StartsWith("gcode_macro") && pair.Value is KlipperGcodeMacro macro)
+                        macros.Add(new(pair.Key, macro));
+                }
                 return [with(macros)];
 #else
                 List<KeyValuePair<string, KlipperGcodeMacro>> macros =
